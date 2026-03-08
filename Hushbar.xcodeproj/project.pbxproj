@@ -12,6 +12,7 @@
 		1AB809A151FBE6ACAB0A2FF2 /* LaunchAtLoginManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA1FB9453BCF2705706A5715 /* LaunchAtLoginManager.swift */; };
 		2C776E66F3F973013B0139D6 /* HushbarApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44597835DC780DB93FAA4AE1 /* HushbarApp.swift */; };
 		4EE8EFF6EE095CBBF416FE78 /* AudioManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEAC886706ED6A3AF05CD5E2 /* AudioManager.swift */; };
+		A1B2C3D4E5F60718A9B0C1D2 /* ShortcutSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718A9B0C1D3 /* ShortcutSettingsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -22,6 +23,7 @@
 		C185DC6F677306FC45F7A3C0 /* HotKeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKeyManager.swift; sourceTree = "<group>"; };
 		DA1FB9453BCF2705706A5715 /* LaunchAtLoginManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLoginManager.swift; sourceTree = "<group>"; };
 		DEAC886706ED6A3AF05CD5E2 /* AudioManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioManager.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718A9B0C1D3 /* ShortcutSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutSettingsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -34,6 +36,7 @@
 				44597835DC780DB93FAA4AE1 /* HushbarApp.swift */,
 				7AC49BFB882ACA191E1D1AA6 /* Info.plist */,
 				DA1FB9453BCF2705706A5715 /* LaunchAtLoginManager.swift */,
+				A1B2C3D4E5F60718A9B0C1D3 /* ShortcutSettingsView.swift */,
 			);
 			path = Hushbar;
 			sourceTree = "<group>";
@@ -125,6 +128,7 @@
 				1292F211B498288EBC3C97F2 /* HotKeyManager.swift in Sources */,
 				2C776E66F3F973013B0139D6 /* HushbarApp.swift in Sources */,
 				1AB809A151FBE6ACAB0A2FF2 /* LaunchAtLoginManager.swift in Sources */,
+				A1B2C3D4E5F60718A9B0C1D2 /* ShortcutSettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

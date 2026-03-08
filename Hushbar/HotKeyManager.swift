@@ -3,17 +3,42 @@ import Carbon
 final class HotKeyManager {
     private var hotKeyRef: EventHotKeyRef?
     private static var handler: (() -> Void)?
+    private var eventHandlerInstalled = false
 
     init(handler: @escaping () -> Void) {
         Self.handler = handler
-        registerHotKey()
     }
 
     deinit {
-        unregisterHotKey()
+        unregister()
     }
 
-    private func registerHotKey() {
+    func register(keyCode: UInt32, modifiers: UInt32) {
+        unregister()
+        installEventHandlerIfNeeded()
+
+        let hotKeyID = EventHotKeyID(signature: 0x48555348, id: 1)
+        RegisterEventHotKey(
+            keyCode,
+            modifiers,
+            hotKeyID,
+            GetApplicationEventTarget(),
+            0,
+            &hotKeyRef
+        )
+    }
+
+    func unregister() {
+        if let ref = hotKeyRef {
+            UnregisterEventHotKey(ref)
+            hotKeyRef = nil
+        }
+    }
+
+    private func installEventHandlerIfNeeded() {
+        guard !eventHandlerInstalled else { return }
+        eventHandlerInstalled = true
+
         var eventType = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard),
             eventKind: UInt32(kEventHotKeyPressed)
@@ -44,22 +69,5 @@ final class HotKeyManager {
             nil,
             nil
         )
-
-        let hotKeyID = EventHotKeyID(signature: 0x48555348, id: 1)
-        RegisterEventHotKey(
-            UInt32(kVK_ANSI_M),
-            UInt32(cmdKey | shiftKey),
-            hotKeyID,
-            GetApplicationEventTarget(),
-            0,
-            &hotKeyRef
-        )
-    }
-
-    private func unregisterHotKey() {
-        if let ref = hotKeyRef {
-            UnregisterEventHotKey(ref)
-            hotKeyRef = nil
-        }
     }
 }

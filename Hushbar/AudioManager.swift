@@ -4,37 +4,47 @@ import Foundation
 final class AudioManager: ObservableObject {
     @Published private(set) var isMuted: Bool = false
 
-    private var defaultOutputDeviceID: AudioDeviceID = kAudioObjectUnknown
-    private var muteListenerBlock: AudioObjectPropertyListenerBlock?
+    private var defaultInputDeviceID: AudioDeviceID = kAudioObjectUnknown
+    private var savedVolume: Float32 = 1.0
+    private var volumeListenerBlock: AudioObjectPropertyListenerBlock?
     private var deviceListenerBlock: AudioObjectPropertyListenerBlock?
-    private var hotKeyManager: HotKeyManager?
 
     init() {
-        defaultOutputDeviceID = Self.getDefaultOutputDeviceID()
-        isMuted = Self.getMuteState(for: defaultOutputDeviceID)
-        addMuteListener()
-        addDefaultDeviceChangeListener()
-        hotKeyManager = HotKeyManager { [weak self] in
-            self?.toggleMute()
+        defaultInputDeviceID = Self.getDefaultInputDeviceID()
+        let volume = Self.getInputVolume(for: defaultInputDeviceID)
+        isMuted = volume == 0
+        if !isMuted {
+            savedVolume = volume
         }
+        addVolumeListener()
+        addDefaultDeviceChangeListener()
     }
 
     deinit {
-        removeMuteListener()
+        removeVolumeListener()
         removeDefaultDeviceChangeListener()
     }
 
     func toggleMute() {
-        setMute(!isMuted)
+        guard defaultInputDeviceID != kAudioObjectUnknown else { return }
+        if isMuted {
+            setInputVolume(savedVolume)
+        } else {
+            let current = Self.getInputVolume(for: defaultInputDeviceID)
+            if current > 0 {
+                savedVolume = current
+            }
+            setInputVolume(0)
+        }
     }
 
     // MARK: - CoreAudio helpers
 
-    private static func getDefaultOutputDeviceID() -> AudioDeviceID {
+    private static func getDefaultInputDeviceID() -> AudioDeviceID {
         var deviceID = kAudioObjectUnknown
         var size = UInt32(MemoryLayout<AudioDeviceID>.size)
         var address = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mSelector: kAudioHardwarePropertyDefaultInputDevice,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
@@ -44,80 +54,95 @@ final class AudioManager: ObservableObject {
         return deviceID
     }
 
-    private static func getMuteState(for deviceID: AudioDeviceID) -> Bool {
-        guard deviceID != kAudioObjectUnknown else { return false }
-        var muted: UInt32 = 0
-        var size = UInt32(MemoryLayout<UInt32>.size)
+    private static func getInputVolume(for deviceID: AudioDeviceID) -> Float32 {
+        guard deviceID != kAudioObjectUnknown else { return 0 }
+        var volume: Float32 = 0
+        var size = UInt32(MemoryLayout<Float32>.size)
         var address = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyMute,
-            mScope: kAudioDevicePropertyScopeOutput,
+            mSelector: kAudioDevicePropertyVolumeScalar,
+            mScope: kAudioDevicePropertyScopeInput,
             mElement: kAudioObjectPropertyElementMain
         )
-        let status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &muted)
-        guard status == noErr else { return false }
-        return muted != 0
+        // Try master element first, then channel 1
+        var status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &volume)
+        if status != noErr {
+            address.mElement = 1
+            status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &volume)
+        }
+        guard status == noErr else { return 0 }
+        return volume
     }
 
-    private func setMute(_ mute: Bool) {
-        guard defaultOutputDeviceID != kAudioObjectUnknown else { return }
-        var muted: UInt32 = mute ? 1 : 0
-        var size = UInt32(MemoryLayout<UInt32>.size)
+    private func setInputVolume(_ volume: Float32) {
+        guard defaultInputDeviceID != kAudioObjectUnknown else { return }
+        var vol = volume
+        let size = UInt32(MemoryLayout<Float32>.size)
         var address = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyMute,
-            mScope: kAudioDevicePropertyScopeOutput,
+            mSelector: kAudioDevicePropertyVolumeScalar,
+            mScope: kAudioDevicePropertyScopeInput,
             mElement: kAudioObjectPropertyElementMain
         )
-        AudioObjectSetPropertyData(defaultOutputDeviceID, &address, 0, nil, size, &muted)
+        var status = AudioObjectSetPropertyData(defaultInputDeviceID, &address, 0, nil, size, &vol)
+        if status != noErr {
+            address.mElement = 1
+            status = AudioObjectSetPropertyData(defaultInputDeviceID, &address, 0, nil, size, &vol)
+        }
     }
 
     // MARK: - Listeners
 
-    private func addMuteListener() {
-        guard defaultOutputDeviceID != kAudioObjectUnknown else { return }
+    private func addVolumeListener() {
+        guard defaultInputDeviceID != kAudioObjectUnknown else { return }
         var address = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyMute,
-            mScope: kAudioDevicePropertyScopeOutput,
+            mSelector: kAudioDevicePropertyVolumeScalar,
+            mScope: kAudioDevicePropertyScopeInput,
             mElement: kAudioObjectPropertyElementMain
         )
         let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
             guard let self else { return }
-            let muted = Self.getMuteState(for: self.defaultOutputDeviceID)
+            let volume = Self.getInputVolume(for: self.defaultInputDeviceID)
             DispatchQueue.main.async {
-                self.isMuted = muted
+                self.isMuted = volume == 0
+                if volume > 0 {
+                    self.savedVolume = volume
+                }
             }
         }
-        muteListenerBlock = block
-        AudioObjectAddPropertyListenerBlock(defaultOutputDeviceID, &address, .main, block)
+        volumeListenerBlock = block
+        AudioObjectAddPropertyListenerBlock(defaultInputDeviceID, &address, .main, block)
     }
 
-    private func removeMuteListener() {
-        guard defaultOutputDeviceID != kAudioObjectUnknown, let block = muteListenerBlock else {
+    private func removeVolumeListener() {
+        guard defaultInputDeviceID != kAudioObjectUnknown, let block = volumeListenerBlock else {
             return
         }
         var address = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyMute,
-            mScope: kAudioDevicePropertyScopeOutput,
+            mSelector: kAudioDevicePropertyVolumeScalar,
+            mScope: kAudioDevicePropertyScopeInput,
             mElement: kAudioObjectPropertyElementMain
         )
-        AudioObjectRemovePropertyListenerBlock(defaultOutputDeviceID, &address, .main, block)
-        muteListenerBlock = nil
+        AudioObjectRemovePropertyListenerBlock(defaultInputDeviceID, &address, .main, block)
+        volumeListenerBlock = nil
     }
 
     private func addDefaultDeviceChangeListener() {
         var address = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mSelector: kAudioHardwarePropertyDefaultInputDevice,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
         let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
             guard let self else { return }
-            self.removeMuteListener()
-            self.defaultOutputDeviceID = Self.getDefaultOutputDeviceID()
-            let muted = Self.getMuteState(for: self.defaultOutputDeviceID)
+            self.removeVolumeListener()
+            self.defaultInputDeviceID = Self.getDefaultInputDeviceID()
+            let volume = Self.getInputVolume(for: self.defaultInputDeviceID)
             DispatchQueue.main.async {
-                self.isMuted = muted
+                self.isMuted = volume == 0
+                if volume > 0 {
+                    self.savedVolume = volume
+                }
             }
-            self.addMuteListener()
+            self.addVolumeListener()
         }
         deviceListenerBlock = block
         AudioObjectAddPropertyListenerBlock(
@@ -128,7 +153,7 @@ final class AudioManager: ObservableObject {
     private func removeDefaultDeviceChangeListener() {
         guard let block = deviceListenerBlock else { return }
         var address = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mSelector: kAudioHardwarePropertyDefaultInputDevice,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
